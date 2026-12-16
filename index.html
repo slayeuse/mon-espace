@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon espace</title>
+  <link rel="stylesheet" href="css/classic.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/defaults.js"></script>
+  <script src="js/render.js"></script>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+  (async function () {
+    const root = document.getElementById("app");
+    const D = window.SPACE_DEFAULTS;
+    const cfg = window.SPACE_CONFIG || {};
+    const params = new URLSearchParams(location.search);
+
+    // --- Aperçu dans l'éditeur : les données arrivent par message ---
+    if (params.has("preview")) {
+      window.addEventListener("message", (e) => {
+        if (e.origin !== location.origin || !e.data || e.data.type !== "space-preview") return;
+        const y = window.scrollY;
+        SpaceRender.render(root, e.data.row, e.data.comments, { profileUrl: e.data.profileUrl, onComment: async () => { throw new Error("Aperçu : les commentaires se postent depuis la vraie page."); } });
+        window.scrollTo(0, y);
+      });
+      parent.postMessage({ type: "space-preview-ready" }, location.origin);
+      return;
+    }
+
+    const configured = cfg.SUPABASE_URL && !/TON-PROJET/.test(cfg.SUPABASE_URL) && window.supabase;
+
+    // --- Mode démo (Supabase pas encore branché) ---
+    if (!configured) {
+      const comments = D.DEMO_COMMENTS.slice();
+      const draw = () => SpaceRender.render(root, { data: D.DEMO, custom_css: "", custom_html: "", views: 1337, updated_at: new Date().toISOString() }, comments, {
+        demo: true,
+        onComment: async (c) => { comments.unshift({ ...c, id: Date.now(), created_at: new Date().toISOString() }); setTimeout(draw, 600); },
+      });
+      draw();
+      return;
+    }
+
+    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    let row, comments = [];
+
+    async function loadComments() {
+      const { data } = await sb.from("comments").select("*").order("created_at", { ascending: false }).limit(200);
+      comments = data || [];
+    }
+    function draw() {
+      SpaceRender.render(root, row, comments, {
+        onComment: async (c) => {
+          const { error } = await sb.from("comments").insert(c);
+          if (error) throw new Error(/Trop de commentaires/.test(error.message) ? error.message : "Impossible de poster le commentaire.");
+          await loadComments(); setTimeout(draw, 700);
+        },
+      });
+    }
+
+    const [{ data: prof, error }] = await Promise.all([sb.from("profile").select("*").eq("id", 1).maybeSingle(), loadComments()]);
+    if (error || !prof) {
+      root.innerHTML = '<p style="font:13px Verdana;padding:20px">Profil introuvable. As-tu bien exécuté la dernière étape de <b>supabase/schema.sql</b> ?</p>';
+      return;
+    }
+    row = prof;
+    draw();
+
+    // compteur de visites (une fois par session de navigateur)
+    try {
+      if (!sessionStorage.getItem("space-viewed")) {
+        const { data: v } = await sb.rpc("add_view");
+        sessionStorage.setItem("space-viewed", "1");
+        if (typeof v === "number") { row.views = v; const c = root.querySelector(".footer .counter"); if (c) c.innerHTML = String(v).padStart(6, "0").split("").map((d) => `<b>${d}</b>`).join(""); }
+      }
+    } catch (_) {}
+  })();
+  </script>
+</body>
+</html>

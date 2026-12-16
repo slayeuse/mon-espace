@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Éditer mon profil</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/defaults.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { font: 12px Verdana, Tahoma, sans-serif; background: #e5e5e5; color: #000; }
+    a { color: #003399; }
+    .top { background: #003399; color: #fff; display: flex; align-items: center; gap: 10px; padding: 6px 10px; height: 44px; }
+    .top .logo { font: bold 20px Arial, sans-serif; letter-spacing: -1px; }
+    .top .sp { flex: 1; }
+    .top a { color: #fff; font-weight: bold; }
+    .status { font-size: 11px; opacity: .9; }
+    .btn { font: bold 11px Verdana, sans-serif; padding: 4px 10px; border: 1px solid #555; background: linear-gradient(#fff, #d8d8d8); color: #000; cursor: pointer; border-radius: 2px; }
+    .btn:hover { background: linear-gradient(#fff, #c8c8c8); }
+    .btn.primary { background: linear-gradient(#ffb366, #ff6600); color: #fff; border-color: #c24d00; }
+    .btn.small { padding: 2px 6px; font-size: 10px; font-weight: normal; }
+    .btn.danger { color: #b00; }
+    .layout { display: flex; height: calc(100% - 44px); }
+    .panel { width: 440px; flex: 0 0 440px; display: flex; flex-direction: column; background: #fff; border-right: 2px solid #6699cc; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 6px 0; background: #d5e8fb; border-bottom: 1px solid #6699cc; }
+    .tabs button { font: bold 11px Verdana, sans-serif; border: 1px solid #6699cc; border-bottom: 0; background: #b1d0f0; color: #003366; padding: 4px 7px; cursor: pointer; border-radius: 3px 3px 0 0; }
+    .tabs button.on { background: #fff; color: #ff6600; position: relative; top: 1px; }
+    .pane { overflow-y: auto; padding: 10px 12px 40px; flex: 1; }
+    .pane section { display: none; }
+    .pane section.on { display: block; }
+    h2 { font-size: 13px; color: #ff6600; background: #ffcc99; margin: 14px -4px 8px; padding: 3px 6px; }
+    h2:first-child { margin-top: 0; }
+    label { display: block; font-weight: bold; margin: 8px 0 3px; color: #336699; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; min-width: 0; }
+    input[type=text], input[type=url], input[type=email], input[type=number], input[type=date], input[type=password], textarea, select {
+      width: 100%; font: 12px Verdana, sans-serif; padding: 4px; border: 1px solid #7f9db9; background: #fff;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    textarea.code { font: 12px/1.4 'Courier New', monospace; min-height: 260px; white-space: pre; tab-size: 2; }
+    textarea.code.html { min-height: 140px; }
+    .check { display: flex; align-items: center; gap: 6px; font-weight: normal; color: #000; }
+    .check input { margin: 0; }
+    .hint { font-size: 10px; color: #666; margin-top: 3px; line-height: 1.4; }
+    .upload { display: flex; gap: 4px; }
+    .upload input[type=text] { flex: 1; }
+    .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+    .colors label { display: flex; align-items: center; gap: 6px; margin: 2px 0; font-weight: normal; color: #000; }
+    .colors input[type=color] { width: 34px; height: 22px; padding: 0; border: 1px solid #7f9db9; background: none; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .item { border: 1px solid #b1d0f0; background: #f4f9ff; padding: 6px 8px 8px; margin-bottom: 8px; }
+    .item .bar { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
+    .item .bar b { flex: 1; color: #336699; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 3px; }
+    .preview { flex: 1; position: relative; background: #999; }
+    .preview iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+    .preview .sizes { position: absolute; top: 6px; right: 14px; display: flex; gap: 4px; z-index: 2; }
+    .preview.mobile iframe { width: 390px; display: block; margin: 0 auto; border-left: 1px solid #555; border-right: 1px solid #555; }
+    .login { max-width: 340px; margin: 60px auto; background: #fff; border: 1px solid #6699cc; }
+    .login .h { background: #6698cb; color: #fff; font-weight: bold; padding: 5px 8px; }
+    .login form { padding: 10px 12px 14px; }
+    .msg { margin-top: 8px; font-weight: bold; color: #b00; }
+    .cmt { border: 1px solid #ddd; padding: 6px; margin-bottom: 6px; }
+    .cmt .who { font-weight: bold; }
+    .cmt .when { color: #666; font-size: 10px; }
+    .cmt .body { margin: 4px 0; word-break: break-word; font-family: 'Courier New', monospace; font-size: 11px; background: #fafafa; padding: 4px; }
+    .classes code { background: #f0f0f0; padding: 0 3px; }
+    .dirty .status { color: #ffcc66; }
+    @media (max-width: 900px) {
+      .layout { flex-direction: column; height: auto; }
+      .panel { width: 100%; flex: none; border-right: 0; }
+      .pane { max-height: none; }
+      .preview { height: 80vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <span class="logo">Mon espace</span><span style="opacity:.8">· éditeur</span>
+    <span class="sp"></span>
+    <span class="status" id="status"></span>
+    <a href="index.html" target="_blank" id="viewLink" hidden>Voir mon profil ↗</a>
+    <button class="btn primary" id="saveBtn" hidden>Enregistrer</button>
+    <button class="btn" id="logoutBtn" hidden>Déconnexion</button>
+  </div>
+
+  <div id="loginView" class="login" hidden>
+    <div class="h">Connexion</div>
+    <form id="loginForm">
+      <label>E-mail</label><input type="email" name="email" required autocomplete="username">
+      <label>Mot de passe</label><input type="password" name="password" required autocomplete="current-password">
+      <div style="margin-top:10px"><button class="btn primary" type="submit">Se connecter</button></div>
+      <div class="msg" id="loginMsg"></div>
+    </form>
+  </div>
+
+  <div id="editorView" class="layout" hidden>
+    <div class="panel">
+      <div class="tabs" id="tabs"></div>
+      <div class="pane" id="pane"></div>
+    </div>
+    <div class="preview" id="previewBox">
+      <div class="sizes">
+        <button class="btn small" data-size="desktop">Ordi</button>
+        <button class="btn small" data-size="mobile">Téléphone</button>
+      </div>
+      <iframe id="preview" src="index.html?preview=1" title="Aperçu"></iframe>
+    </div>
+  </div>
+
+  <script src="js/editor.js"></script>
+</body>
+</html>
