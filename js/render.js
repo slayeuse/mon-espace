@@ -42,6 +42,13 @@
   };
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // Isole un bout de HTML écrit à la main : une balise oubliée (<div>, <table>, <center>…)
+  // est refermée DANS sa case au lieu d'avaler tout le reste de la page.
+  function contain(html) {
+    const box = document.createElement("div");
+    box.innerHTML = String(html || "");
+    return box.innerHTML;
+  }
   const safeUrl = (u) => (/^(https?:|mailto:)/i.test(String(u || "").trim()) ? String(u).trim() : "");
 
   // ---- nettoyage du HTML des commentaires (visiteurs) : liste blanche ----
@@ -143,7 +150,7 @@
 
     const tableRows = (obj, labels) => Object.keys(labels)
       .filter((k) => String(obj[k] || "").trim())
-      .map((k) => `<tr><td class="label">${esc(labels[k])}</td><td class="value">${obj[k]}</td></tr>`).join("");
+      .map((k) => `<tr><td class="label">${esc(labels[k])}</td><td class="value">${contain(obj[k])}</td></tr>`).join("");
     // NB : intérêts = HTML autorisé (c'est toi qui les écris, comme sur Myspace) ; détails = texte simple
     const interestsRows = tableRows(p.interests, T.i);
     const detailsRows = Object.keys(T.d).filter((k) => String(p.details[k] || "").trim())
@@ -184,7 +191,7 @@
         <nav>${navHtml}</nav>
       </div></div>
       ${effectsMarquee ? `<div class="marquee-bar"><span>${esc(effectsMarquee)}</span></div>` : ""}
-      ${row.custom_html ? `<div class="custom-top">${row.custom_html}</div>` : ""}
+      ${row.custom_html ? `<div class="custom-top">${contain(row.custom_html)}</div>` : ""}
       <main class="container">
         <div id="view-profile" class="profile">
           <div class="col left">
@@ -212,8 +219,8 @@
             <div class="extended">${name} ${esc(T.extended)}</div>
             ${blogSorted.length ? `<div class="blog-preview"><div class="heading">${esc(T.latestBlog)} ${name} [<a href="#blog">${esc(T.subscribe)}</a>]</div><div class="inner">${blogPreview}<p style="text-align:right"><a href="#blog">[${esc(T.allBlog)}]</a></p></div></div>` : ""}
             <div class="blurbs"><div class="heading">${esc(T.blurbs)} ${name}</div><div class="inner">
-              <h4>${esc(T.about)}</h4><div class="about-me">${p.about_me}</div>
-              <h4>${esc(T.meet)}</h4><div class="who-meet">${p.who_meet}</div>
+              <h4>${esc(T.about)}</h4><div class="about-me">${contain(p.about_me)}</div>
+              <h4>${esc(T.meet)}</h4><div class="who-meet">${contain(p.who_meet)}</div>
             </div></div>
             <div class="friends"><div class="heading">${esc(T.friendSpace)} ${name}</div><div class="inner">
               <b>${name} ${esc(T.has)} <span class="count">${esc(friendsCount)}</span> ${esc(T.friends)}</b>
@@ -239,7 +246,7 @@
         <div id="view-blog" class="blog-full" hidden>
           <div class="heading">${esc(T.latestBlog)} ${name}</div>
           <div class="inner"><a href="#">${esc(T.backProfile)}</a></div>
-          ${blogSorted.map((b) => `<div class="post" id="post-${p.blog.indexOf(b)}"><h3>${esc(b.title || "Sans titre")}</h3><div class="date">${esc(fmtDate(b.date, p.lang))}</div><div>${b.body || ""}</div></div>`).join("")}
+          ${blogSorted.map((b) => `<div class="post" id="post-${p.blog.indexOf(b)}"><h3>${esc(b.title || "Sans titre")}</h3><div class="date">${esc(fmtDate(b.date, p.lang))}</div><div>${contain(b.body)}</div></div>`).join("")}
         </div>
       </main>
       <div class="footer">

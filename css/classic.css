@@ -161,3 +161,7 @@ a:hover { color: var(--t-link-hover); text-decoration: underline; }
   .col.right { width: 100%; }
   .friends-grid img, .friends-grid .silhouette { width: 70px; height: 70px; }
 }
+
+/* les images collées dans les cases ne débordent plus */
+.table-section td.value img, .blurbs img, .blog-full img, .blog-preview img { max-width: 100%; height: auto; }
+.table-section td.value { word-break: break-word; }
